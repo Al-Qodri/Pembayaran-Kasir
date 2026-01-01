@@ -21,8 +21,8 @@ if (isset($_GET['action']) && $_GET['action'] == 'get_detail' && isset($_GET['id
         $stmt1->execute([$id_trx]);
         $trx = $stmt1->fetch(PDO::FETCH_ASSOC);
 
-        // Ambil detail barang
-        $stmt2 = $conn->prepare("SELECT d.*, p.nama_produk, p.satuan FROM transaksi_detail d JOIN produk p ON d.id_produk = p.id WHERE d.id_transaksi = ?");
+        // UPDATE: Ambil NMBARANG dan SATUAN dari tabel produk yang baru
+        $stmt2 = $conn->prepare("SELECT d.*, p.NMBARANG, p.SATUAN FROM transaksi_detail d JOIN produk p ON d.id_produk = p.id WHERE d.id_transaksi = ?");
         $stmt2->execute([$id_trx]);
         $items = $stmt2->fetchAll(PDO::FETCH_ASSOC);
 
@@ -410,11 +410,12 @@ include '../../includes/sidebar.php';
             let harga = new Intl.NumberFormat('id-ID').format(item.harga_satuan);
             let sub = new Intl.NumberFormat('id-ID').format(item.subtotal);
             
+            // UPDATE: Menggunakan NMBARANG (sebelumnya nama_produk)
             html += `
                 <tr>
                     <td style="padding:12px 10px; border-bottom:1px solid #f1f5f9;">
-                        <div style="font-weight:600; color:#334155;">${item.nama_produk}</div>
-                        <small style="color:#94a3b8;">${item.satuan || 'PCS'}</small>
+                        <div style="font-weight:600; color:#334155;">${item.NMBARANG}</div>
+                        <small style="color:#94a3b8;">${item.SATUAN || 'PCS'}</small>
                     </td>
                     <td style="padding:12px 10px; border-bottom:1px solid #f1f5f9; text-align:right;">${harga}</td>
                     <td style="padding:12px 10px; border-bottom:1px solid #f1f5f9; text-align:center;">x${item.jumlah}</td>

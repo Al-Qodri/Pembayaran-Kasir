@@ -10,7 +10,7 @@ if (!isset($_SESSION['user_id'])) {
 require_once '../../config/database.php';
 
 // --- LOGIKA BACKEND ---
-// 1. Ambil Data Produk (Termasuk kolom harga_grosir dan gambar)
+// 1. Ambil Data Produk (Menggunakan nama kolom baru dari tbarang)
 $query = $conn->query("SELECT * FROM produk ORDER BY id DESC");
 $produk = $query->fetchAll();
 
@@ -20,9 +20,9 @@ $total_aset = 0;
 $stok_menipis = 0;
 
 foreach($produk as $p) {
-    // Estimasi aset berdasarkan Harga Beli x Stok
-    $total_aset += ($p['harga_beli'] * $p['stok']);
-    if($p['stok'] <= 5) $stok_menipis++;
+    // UPDATE: Estimasi aset berdasarkan HBELI x STOK
+    $total_aset += ($p['HBELI'] * $p['STOK']);
+    if($p['STOK'] <= 5) $stok_menipis++;
 }
 
 include '../../includes/header.php';
@@ -292,18 +292,18 @@ include '../../includes/sidebar.php';
                 </thead>
                 <tbody>
                     <?php $no = 1; foreach ($produk as $row): 
-                        $img_path = !empty($row['gambar']) ? "../../assets/img/produk/" . $row['gambar'] : "https://ui-avatars.com/api/?name=" . urlencode($row['nama_produk']) . "&background=27ae60&color=fff";
+                        // UPDATE: Menggunakan GAMBAR dan NMBARANG
+                        $img_path = !empty($row['GAMBAR']) ? "../../assets/img/produk/" . $row['GAMBAR'] : "https://ui-avatars.com/api/?name=" . urlencode($row['NMBARANG']) . "&background=27ae60&color=fff";
                         
                         // LOGIKA LABEL DISKON
                         $diskon_label = "";
-                        $harga_ecer = (float)$row['harga_jual'];
-                        $harga_grosir = (float)$row['harga_grosir'];
+                        $harga_ecer = (float)$row['HJUAL'];   // UPDATE: HJUAL
+                        $harga_grosir = (float)$row['HJUALG']; // UPDATE: HJUALG
 
-                        // Jika harga grosir lebih murah minimal 5% dari ecer, tampilkan label "HEMAT X%"
                         if ($harga_grosir > 0 && $harga_grosir < $harga_ecer) {
                             $selisih = $harga_ecer - $harga_grosir;
                             $persen_hemat = ($selisih / $harga_ecer) * 100;
-                            if ($persen_hemat >= 1) { // Hanya tampil jika hemat > 1%
+                            if ($persen_hemat >= 1) { 
                                 $diskon_label = '<span class="discount-label"><i class="fas fa-tag"></i> HEMAT ' . round($persen_hemat) . '%</span>';
                             }
                         }
@@ -315,26 +315,18 @@ include '../../includes/sidebar.php';
                                 <img src="<?= $img_path ?>" class="product-img-pos">
                                 <div>
                                     <div style="font-weight: 800; color: #2d3748; font-size: 15px;">
-                                        <?= htmlspecialchars($row['nama_produk']) ?>
-                                    </div>
-                                    <small style="color: #a0aec0; font-family: monospace;">#SKU-<?= str_pad($row['id'], 4, '0', STR_PAD_LEFT) ?></small>
-                                    
-                                    <?= $diskon_label ?>
+                                        <?= htmlspecialchars($row['NMBARANG']) ?> </div>
+                                    <small style="color: #a0aec0; font-family: monospace;">#<?= $row['KDBARANG'] ?></small> <?= $diskon_label ?>
                                 </div>
                             </div>
                         </td>
-                        <td style="font-weight: 700; color: #718096;">Rp <?= number_format($row['harga_beli'], 0, ',', '.') ?></td>
-                        <td>
-                            <div class="price-text price-ecer">Ecer: Rp <?= number_format($row['harga_jual'], 0, ',', '.') ?></div>
-                            <div class="price-text price-grosir" style="font-size: 12px; margin-top: 4px;">
-                                Grosir: Rp <?= number_format($row['harga_grosir'] ?? 0, 0, ',', '.') ?>
-                            </div>
+                        <td style="font-weight: 700; color: #718096;">Rp <?= number_format($row['HBELI'], 0, ',', '.') ?></td> <td>
+                            <div class="price-text price-ecer">Ecer: Rp <?= number_format($row['HJUAL'], 0, ',', '.') ?></div> <div class="price-text price-grosir" style="font-size: 12px; margin-top: 4px;">
+                                Grosir: Rp <?= number_format($row['HJUALG'] ?? 0, 0, ',', '.') ?> </div>
                         </td>
                         <td>
-                            <span class="badge-pos <?= $row['stok'] <= 5 ? 'bg-soft-red' : 'bg-soft-green' ?>">
-                                <i class="fas <?= $row['stok'] <= 5 ? 'fa-exclamation-triangle' : 'fa-check-circle' ?>"></i>
-                                <?= $row['stok'] ?> Unit
-                            </span>
+                            <span class="badge-pos <?= $row['STOK'] <= 5 ? 'bg-soft-red' : 'bg-soft-green' ?>"> <i class="fas <?= $row['STOK'] <= 5 ? 'fa-exclamation-triangle' : 'fa-check-circle' ?>"></i>
+                                <?= $row['STOK'] ?> <?= $row['SATUAN'] ?> </span>
                         </td>
                         <td style="text-align: right;">
                             <a href="edit.php?id=<?= $row['id'] ?>" class="btn-pos-action btn-pos-edit" title="Edit">

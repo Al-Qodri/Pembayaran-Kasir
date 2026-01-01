@@ -23,7 +23,8 @@ if (isset($_GET['id'])) {
 
         // 2. Kembalikan stok untuk setiap barang
         foreach ($items as $item) {
-            $update_stok = $conn->prepare("UPDATE produk SET stok = stok + ? WHERE id = ?");
+            // UPDATE: Ganti 'stok' menjadi 'STOK' agar sesuai tabel baru
+            $update_stok = $conn->prepare("UPDATE produk SET STOK = STOK + ? WHERE id = ?");
             $update_stok->execute([$item['jumlah'], $item['id_produk']]);
         }
 
@@ -50,3 +51,4 @@ if (isset($_GET['id'])) {
     header("Location: riwayat.php");
     exit;
 }
+?>

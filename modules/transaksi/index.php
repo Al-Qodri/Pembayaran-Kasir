@@ -7,7 +7,7 @@ if (!isset($_SESSION['user_id'])) {
     exit;
 }
 
-require_once '../../config/database.php'; //
+require_once '../../config/database.php';
 
 // --- BACKEND AJAX HANDLER (Cart Logic) ---
 if (isset($_POST['action']) && $_POST['action'] == 'ajax_cart') {
@@ -117,7 +117,7 @@ if (isset($_POST['action']) && $_POST['action'] == 'ajax_cart') {
         'status' => $status, 
         'msg' => $msg, 
         'html' => $html, 
-        'total' => $total, // Ini Subtotal Kotor (Belum potong diskon manual)
+        'total' => $total, 
         'total_hemat' => $total_hemat,
         'formatted_total' => number_format($total, 0, ',', '.'),
         'formatted_hemat' => number_format($total_hemat, 0, ',', '.')
@@ -131,21 +131,15 @@ $trx_id_print = "";
 
 if (isset($_POST['bayar'])) {
     $total_kotor = (float)$_POST['subtotal_hidden'];
-    
-    // Ambil Diskon Manual (Hanya jika diisi dan mode ECER)
     $diskon = 0;
     if (!empty($_POST['diskon_input'])) {
         $diskon = (float)str_replace('.', '', $_POST['diskon_input']);
     }
 
-    // Ambil Uang Bayar
     $uang_bayar = (float)str_replace('.', '', $_POST['uang_bayar']);
-    
-    // Hitung Total Bersih (Total Asli - Diskon Manual)
     $total_belanja_final = $total_kotor - $diskon;
-    if ($total_belanja_final < 0) $total_belanja_final = 0; // Cegah minus
+    if ($total_belanja_final < 0) $total_belanja_final = 0;
 
-    // Validasi Pembayaran
     if ($uang_bayar < $total_belanja_final) {
         echo "<script>alert('Uang pembayaran kurang! Total Akhir: Rp " . number_format($total_belanja_final,0,',','.') . "');</script>";
     } else {
@@ -154,8 +148,6 @@ if (isset($_POST['bayar'])) {
         
         try {
             $conn->beginTransaction();
-            
-            // Simpan Transaksi (Simpan juga nilai diskon ke kolom 'diskon')
             $stmt = $conn->prepare("INSERT INTO transaksi (total_belanja, diskon, bayar, kembalian, kasir_id) VALUES (?, ?, ?, ?, ?)");
             $stmt->execute([$total_belanja_final, $diskon, $uang_bayar, $kembalian, $kasir_id]);
             
@@ -168,12 +160,11 @@ if (isset($_POST['bayar'])) {
                     $qty_item = (int)$item['qty'];
                     $subtotal = $h_satuan * $qty_item;
                     
-                    // Simpan Detail
                     $stmt_detail = $conn->prepare("INSERT INTO transaksi_detail (id_transaksi, id_produk, harga_satuan, jumlah, subtotal) VALUES (?, ?, ?, ?, ?)");
                     $stmt_detail->execute([$id_transaksi, $id_prod, $h_satuan, $qty_item, $subtotal]);
                     
-                    // Kurangi Stok
-                    $stmt_stok = $conn->prepare("UPDATE produk SET stok = stok - ? WHERE id = ?");
+                    // UPDATE: Nama kolom STOK
+                    $stmt_stok = $conn->prepare("UPDATE produk SET STOK = STOK - ? WHERE id = ?");
                     $stmt_stok->execute([$qty_item, $id_prod]);
                 }
             }
@@ -187,92 +178,51 @@ if (isset($_POST['bayar'])) {
     }
 }
 
-// Default Mode
 if (!isset($_SESSION['price_mode'])) $_SESSION['price_mode'] = 'ecer';
 
-// Ambil Produk
-$query = $conn->query("SELECT * FROM produk WHERE stok > 0 ORDER BY nama_produk ASC");
+// UPDATE: Ambil data produk berdasarkan nama kolom baru
+$query = $conn->query("SELECT * FROM produk WHERE STOK > 0 ORDER BY NMBARANG ASC");
 $produk = $query->fetchAll();
 
-include '../../includes/header.php'; //
-include '../../includes/sidebar.php'; //
+include '../../includes/header.php';
+include '../../includes/sidebar.php';
 ?>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 
 <style>
-    :root {
-        --primary-green: #27ae60;
-        --dark-green: #1e8449;
-    }
-
+    :root { --primary-green: #27ae60; --dark-green: #1e8449; }
     .pos-layout { display: flex; gap: 25px; height: calc(100vh - 130px); animation: fadeIn 0.4s ease; }
     .catalog-area { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
     .cart-area { width: 420px; background: #1a1a1a; border-radius: 30px; display: flex; flex-direction: column; color: white; box-shadow: 0 15px 40px rgba(0,0,0,0.2); transition: 0.3s; }
-
-    /* CATALOG */
     .top-control { background: white; padding: 20px; border-radius: 20px; margin-bottom: 20px; display: flex; gap: 15px; align-items: center; box-shadow: 0 5px 15px rgba(0,0,0,0.02); }
     .search-input { flex: 1; padding: 12px 20px; border-radius: 15px; border: 1px solid #eee; background: #fdfdfd; outline: none; transition: 0.3s; font-size: 15px; }
     .search-input:focus { border-color: var(--primary-green); box-shadow: 0 0 0 4px rgba(39, 174, 96, 0.05); }
-
     .mode-toggle { display: flex; background: #eee; padding: 5px; border-radius: 12px; }
     .mode-btn { padding: 8px 15px; border-radius: 10px; cursor: pointer; font-size: 12px; font-weight: 800; color: #888; transition: 0.3s; border: none; background: none; }
     .mode-btn.active { background: var(--primary-green); color: white; }
-
     .product-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 15px; padding-bottom: 20px; }
-    
-    /* ITEM CARD */
-    .item-card { 
-        background: white; border-radius: 20px; padding: 12px; text-align: center; 
-        border: 1px solid #f0f0f0; cursor: pointer; transition: 0.2s; position: relative; overflow: hidden;
-    }
+    .item-card { background: white; border-radius: 20px; padding: 12px; text-align: center; border: 1px solid #f0f0f0; cursor: pointer; transition: 0.2s; position: relative; overflow: hidden; }
     .item-card:hover { transform: translateY(-5px); border-color: var(--primary-green); box-shadow: 0 10px 25px rgba(0,0,0,0.05); }
     .item-card:active { transform: scale(0.95); }
-    
     .item-img { width: 100%; aspect-ratio: 1/1; object-fit: cover; border-radius: 15px; margin-bottom: 10px; background: #f9f9f9; }
-    
-    .discount-badge {
-        position: absolute; top: 10px; right: 10px;
-        background: #ff6b6b; color: white;
-        font-size: 9px; font-weight: 800;
-        padding: 4px 8px; border-radius: 8px;
-        box-shadow: 0 2px 8px rgba(255,107,107,0.4);
-        z-index: 2;
-    }
-
-    /* CART UI */
+    .discount-badge { position: absolute; top: 10px; right: 10px; background: #ff6b6b; color: white; font-size: 9px; font-weight: 800; padding: 4px 8px; border-radius: 8px; box-shadow: 0 2px 8px rgba(255,107,107,0.4); z-index: 2; }
     .cart-header { padding: 25px; border-bottom: 1px solid rgba(255,255,255,0.05); font-weight: 800; display: flex; justify-content: space-between; align-items: center; }
     .cart-items { flex: 1; overflow-y: auto; padding: 20px; }
     .cart-item { background: rgba(255,255,255,0.03); padding: 15px; border-radius: 18px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; animation: slideIn 0.3s ease; }
-    
     @keyframes slideIn { from { opacity:0; transform:translateX(20px); } to { opacity:1; transform:translateX(0); } }
-
     .cart-checkout { background: #111; padding: 25px; border-radius: 0 0 30px 30px; }
-
-    /* INPUT DUIT & DISKON */
     .input-group-dark { margin-bottom: 15px; transition: all 0.3s ease; }
     .input-label { display: block; font-size: 11px; color: #888; margin-bottom: 5px; text-transform: uppercase; font-weight: 700; }
-    
-    .input-money {
-        width: 100%; text-align: right; font-weight: 800; font-size: 18px; 
-        background: white; color: #333; 
-        border: 2px solid transparent; padding: 12px; border-radius: 12px;
-        outline: none; transition: 0.3s;
-    }
+    .input-money { width: 100%; text-align: right; font-weight: 800; font-size: 18px; background: white; color: #333; border: 2px solid transparent; padding: 12px; border-radius: 12px; outline: none; transition: 0.3s; }
     .input-money:focus { border-color: var(--primary-green); box-shadow: 0 0 0 5px rgba(39, 174, 96, 0.2); }
-    
-    /* INPUT DISKON KHUSUS (Warna Merah) */
     .input-money.discount { color: #e74c3c; background: #fff5f5; border-color: #ffebee; }
     .input-money.discount:focus { border-color: #e74c3c; }
-
     .btn-pay { width: 100%; padding: 15px; border-radius: 15px; border: none; font-weight: 800; cursor: pointer; transition: 0.3s; }
     .btn-green { background: var(--primary-green); color: white; box-shadow: 0 8px 20px rgba(39, 174, 96, 0.3); }
     .btn-green:hover { background: #218838; transform: translateY(-2px); }
-    
     .btn-blue { background: #3498db; color: white; flex: 1; }
     .btn-blue:hover { background: #2980b9; transform: translateY(-2px); }
-
-    /* MODAL */
     .modal-overlay { position: fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.8); z-index:3000; display:none; justify-content:center; align-items:center; backdrop-filter:blur(5px); }
     .modal-box { background:white; padding:35px; border-radius:25px; text-align:center; max-width:400px; width:90%; animation: popUp 0.3s ease; color: #333; }
 </style>
@@ -320,10 +270,11 @@ include '../../includes/sidebar.php'; //
         <div style="flex:1; overflow-y:auto; padding-right:5px;">
             <div class="product-grid" id="productGrid">
                 <?php foreach($produk as $p): 
-                    $foto = !empty($p['gambar']) ? '../../assets/img/produk/'.$p['gambar'] : 'https://placehold.co/200x200?text=Produk';
+                    // UPDATE: Penggunaan nama kolom baru GAMBAR, HJUAL, HJUALG, STOK, NMBARANG
+                    $foto = !empty($p['GAMBAR']) ? '../../assets/img/produk/'.$p['GAMBAR'] : 'https://placehold.co/200x200?text=Produk';
                     
-                    $h_ecer = (float)$p['harga_jual'];
-                    $h_grosir = (float)$p['harga_grosir'];
+                    $h_ecer = (float)$p['HJUAL'];
+                    $h_grosir = (float)$p['HJUALG'];
                     
                     $show_hemat = false;
                     $persen_hemat = 0;
@@ -334,8 +285,8 @@ include '../../includes/sidebar.php'; //
                     }
                 ?>
                 <div class="item-card" 
-                     data-name="<?= strtolower($p['nama_produk']) ?>"
-                     onclick="addToCart(<?= $p['id'] ?>, '<?= addslashes($p['nama_produk']) ?>', <?= $p['harga_jual'] ?>, <?= $p['harga_grosir'] ?>, <?= $p['stok'] ?>)">
+                     data-name="<?= strtolower($p['NMBARANG']) ?>"
+                     onclick="addToCart(<?= $p['id'] ?>, '<?= addslashes($p['NMBARANG']) ?>', <?= $p['HJUAL'] ?>, <?= $p['HJUALG'] ?>, <?= $p['STOK'] ?>)">
                     
                     <?php if($show_hemat): ?>
                     <div class="discount-badge hemat-badge" style="display: <?= $_SESSION['price_mode'] == 'grosir' ? 'block' : 'none' ?>;">
@@ -345,7 +296,7 @@ include '../../includes/sidebar.php'; //
 
                     <img src="<?= $foto ?>" class="item-img">
                     <div style="font-weight:800; font-size:13px; color:#333; min-height:36px; line-height:1.4;">
-                        <?= htmlspecialchars($p['nama_produk']) ?>
+                        <?= htmlspecialchars($p['NMBARANG']) ?>
                     </div>
                     
                     <div style="margin-top:8px;">
@@ -356,13 +307,13 @@ include '../../includes/sidebar.php'; //
 
                         <span class="price-display" 
                              style="color:var(--primary-green); font-weight:800; font-size:14px;"
-                             data-ecer="<?= $p['harga_jual'] ?>"
-                             data-grosir="<?= $p['harga_grosir'] ?>">
+                             data-ecer="<?= $p['HJUAL'] ?>"
+                             data-grosir="<?= $p['HJUALG'] ?>">
                             Rp <?= number_format(($_SESSION['price_mode'] == 'grosir' ? $h_grosir : $h_ecer), 0, ',', '.') ?>
                         </span>
                     </div>
                     
-                    <div style="font-size:10px; color:#bbb; margin-top:5px;">STOK: <?= $p['stok'] ?></div>
+                    <div style="font-size:10px; color:#bbb; margin-top:5px;">STOK: <?= $p['STOK'] ?></div>
                 </div>
                 <?php endforeach; ?>
             </div>
@@ -370,24 +321,13 @@ include '../../includes/sidebar.php'; //
     </div>
 
     <div class="cart-area">
-        <div class="cart-header">
-            <span>KERANJANG</span>
-            <i class="fas fa-shopping-bag"></i>
-        </div>
-
+        <div class="cart-header"><span>KERANJANG</span><i class="fas fa-shopping-bag"></i></div>
         <div class="cart-items" id="cart-body">
             <?php 
             $init_total = 0;
-            $init_total_hemat = 0;
             if(!empty($_SESSION['cart'])): 
                 foreach($_SESSION['cart'] as $id => $item): 
-                    $sub = $item['harga'] * $item['qty']; 
-                    $init_total += $sub; 
-                    
-                    // Hitung Hemat (Hanya visual untuk Grosir)
-                    $norm = $item['harga_normal'];
-                    $selisih = $norm - $item['harga'];
-                    if($selisih > 0) $init_total_hemat += ($selisih * $item['qty']);
+                    $sub = $item['harga'] * $item['qty']; $init_total += $sub; 
             ?>
             <div class="cart-item">
                 <div style="flex:1;">
@@ -396,16 +336,11 @@ include '../../includes/sidebar.php'; //
                 </div>
                 <div style="text-align:right;">
                     <div style="color:var(--primary-green); font-weight:800;">Rp <?= number_format($sub, 0, ',', '.') ?></div>
-                    <button onclick="updateCart('delete', <?= $id ?>)" style="background:none; border:none; color:#ff6b6b; font-size:11px; cursor:pointer; margin-top:5px;">
-                        <i class="fas fa-times"></i> Hapus
-                    </button>
+                    <button onclick="updateCart('delete', <?= $id ?>)" style="background:none; border:none; color:#ff6b6b; font-size:11px; cursor:pointer; margin-top:5px;"><i class="fas fa-times"></i> Hapus</button>
                 </div>
             </div>
             <?php endforeach; else: ?>
-            <div style="text-align:center; padding-top:100px; opacity:0.1;">
-                <i class="fas fa-shopping-basket fa-5x"></i>
-                <p>Keranjang Kosong</p>
-            </div>
+            <div style="text-align:center; padding-top:100px; opacity:0.1;"><i class="fas fa-shopping-basket fa-5x"></i><p>Keranjang Kosong</p></div>
             <?php endif; ?>
         </div>
 
@@ -413,38 +348,24 @@ include '../../includes/sidebar.php'; //
             <form method="POST" id="form-bayar" autocomplete="off">
                 <input type="hidden" id="subtotal_hidden" name="subtotal_hidden" value="<?= $init_total ?>">
                 <input type="hidden" id="grand_total_hidden" value="<?= $init_total ?>">
-
                 <div id="row-diskon" class="input-group-dark" style="display: <?= $_SESSION['price_mode'] == 'ecer' ? 'block' : 'none' ?>;">
                     <label class="input-label"><i class="fas fa-tag"></i> Potongan Harga Custom (Rp)</label>
-                    <input type="text" name="diskon_input" id="diskon_input" class="input-money discount" 
-                           placeholder="0" onkeyup="hitungTotal()">
+                    <input type="text" name="diskon_input" id="diskon_input" class="input-money discount" placeholder="0" onkeyup="hitungTotal()">
                 </div>
-                
                 <div style="display:flex; justify-content:space-between; margin-bottom:15px; border-bottom:1px solid #333; padding-bottom:15px;">
                     <span style="color:#aaa;">Total Tagihan</span>
-                    <span id="display-total" style="font-size:24px; font-weight:800; color:var(--primary-green);">
-                        Rp <?= number_format($init_total, 0, ',', '.') ?>
-                    </span>
+                    <span id="display-total" style="font-size:24px; font-weight:800; color:var(--primary-green);">Rp <?= number_format($init_total, 0, ',', '.') ?></span>
                 </div>
-
                 <div class="input-group-dark">
                     <label class="input-label"><i class="fas fa-wallet"></i> Uang Tunai Diterima</label>
-                    <input type="text" name="uang_bayar" id="uang_bayar" class="input-money" 
-                           placeholder="Masukkan Nominal" required onkeyup="hitungTotal()">
+                    <input type="text" name="uang_bayar" id="uang_bayar" class="input-money" placeholder="Masukkan Nominal" required onkeyup="hitungTotal()">
                 </div>
-                
                 <div style="display:flex; justify-content:space-between; margin-bottom:15px; font-size:12px; color:#aaa;">
-                    <span>Kembalian:</span>
-                    <span id="display-kembalian" style="font-weight:bold; color:white;">Rp 0</span>
+                    <span>Kembalian:</span><span id="display-kembalian" style="font-weight:bold; color:white;">Rp 0</span>
                 </div>
-
                 <div style="display:flex; gap:10px;">
-                    <button type="button" onclick="openQris()" class="btn-pay btn-blue" id="btn-qris">
-                        <i class="fas fa-qrcode"></i> QRIS
-                    </button>
-                    <button type="submit" name="bayar" class="btn-pay btn-green" id="btn-tunai" style="flex:1;">
-                        BAYAR SEKARANG
-                    </button>
+                    <button type="button" onclick="openQris()" class="btn-pay btn-blue" id="btn-qris"><i class="fas fa-qrcode"></i> QRIS</button>
+                    <button type="submit" name="bayar" class="btn-pay btn-green" id="btn-tunai" style="flex:1;">BAYAR SEKARANG</button>
                 </div>
                 <button type="button" onclick="updateCart('reset', 0)" style="width:100%; background:none; border:none; color:#555; font-size:11px; margin-top:15px; cursor:pointer;">Reset Keranjang</button>
             </form>
@@ -453,7 +374,6 @@ include '../../includes/sidebar.php'; //
 </div>
 
 <script>
-    // --- 1. SEARCH LIVE ---
     document.getElementById('searchInput').addEventListener('input', function() {
         let filter = this.value.toLowerCase();
         let cards = document.querySelectorAll('.item-card');
@@ -463,12 +383,8 @@ include '../../includes/sidebar.php'; //
         });
     });
 
-    // --- 2. FORMAT RUPIAH ---
-    function formatRupiahString(angka) {
-        return new Intl.NumberFormat('id-ID').format(angka);
-    }
+    function formatRupiahString(angka) { return new Intl.NumberFormat('id-ID').format(angka); }
 
-    // --- 3. HITUNG TOTAL & KEMBALIAN (REALTIME) ---
     function hitungTotal() {
         let subtotalEl = document.getElementById('subtotal_hidden');
         let diskonEl = document.getElementById('diskon_input');
@@ -477,24 +393,19 @@ include '../../includes/sidebar.php'; //
         let displayKembaliEl = document.getElementById('display-kembalian');
         let grandTotalHidden = document.getElementById('grand_total_hidden');
 
-        // Bersihkan Input dari titik (Rp format)
         let subtotal = parseInt(subtotalEl.value) || 0;
         let diskon = parseInt(diskonEl.value.replace(/\D/g, '')) || 0;
         let bayar = parseInt(bayarEl.value.replace(/\D/g, '')) || 0;
 
-        // Auto Format Input saat ngetik
         if(diskonEl.value !== "") diskonEl.value = formatRupiahString(diskon);
         if(bayarEl.value !== "") bayarEl.value = formatRupiahString(bayar);
 
-        // Hitung Grand Total (Subtotal - Diskon Manual)
         let grandTotal = subtotal - diskon;
         if(grandTotal < 0) grandTotal = 0;
         
-        // Update Tampilan Total
         displayTotalEl.innerText = "Rp " + formatRupiahString(grandTotal);
         grandTotalHidden.value = grandTotal; 
 
-        // Hitung Kembalian
         if(bayarEl.value !== "") {
             let kembalian = bayar - grandTotal;
             let prefix = kembalian >= 0 ? "Rp " : "- Rp ";
@@ -507,7 +418,6 @@ include '../../includes/sidebar.php'; //
         }
     }
 
-    // --- 4. MODE HARGA (ECER/GROSIR) ---
     let currentMode = '<?= $_SESSION['price_mode'] ?>';
 
     function changeMode(mode) {
@@ -516,37 +426,23 @@ include '../../includes/sidebar.php'; //
         document.getElementById('btn-grosir').classList.toggle('active', mode === 'grosir');
         document.getElementById('mode-text').innerText = mode.toUpperCase();
 
-        // [LOGIKA BARU] Toggle Form Diskon
         let diskonRow = document.getElementById('row-diskon');
         let diskonInput = document.getElementById('diskon_input');
         
-        if (mode === 'ecer') {
-            diskonRow.style.display = 'block'; // Tampilkan form diskon di ECER
-        } else {
-            diskonRow.style.display = 'none';  // Sembunyikan di GROSIR
-            diskonInput.value = '';            // Reset nilai diskon jadi 0
-            hitungTotal();                     // Hitung ulang total tanpa diskon
-        }
+        if (mode === 'ecer') { diskonRow.style.display = 'block'; } 
+        else { diskonRow.style.display = 'none'; diskonInput.value = ''; hitungTotal(); }
 
-        // Update Harga di Katalog
         document.querySelectorAll('.price-display').forEach(el => {
             let price = (mode === 'grosir') ? el.getAttribute('data-grosir') : el.getAttribute('data-ecer');
             el.innerText = "Rp " + formatRupiahString(price);
         });
 
-        // Toggle Badge Hemat & Coret Harga
-        document.querySelectorAll('.hemat-badge').forEach(el => {
-            el.style.display = (mode === 'grosir') ? 'block' : 'none';
-        });
-        document.querySelectorAll('.strike-display').forEach(el => {
-            el.style.display = (mode === 'grosir') ? 'inline' : 'none';
-        });
+        document.querySelectorAll('.hemat-badge').forEach(el => { el.style.display = (mode === 'grosir') ? 'block' : 'none'; });
+        document.querySelectorAll('.strike-display').forEach(el => { el.style.display = (mode === 'grosir') ? 'inline' : 'none'; });
     }
 
-    // --- 5. AJAX CART ---
     function addToCart(id, name, p_ecer, p_grosir, stok) {
         let price = (currentMode === 'grosir') ? p_grosir : p_ecer;
-        // Harga normal selalu pakai ECER untuk referensi hemat
         let normal = p_ecer; 
 
         event.currentTarget.style.transform = "scale(0.95)";
@@ -564,13 +460,7 @@ include '../../includes/sidebar.php'; //
 
         fetch('index.php', { method: 'POST', body: formData })
         .then(response => response.json())
-        .then(data => {
-            if(data.status === 'success') {
-                updateCartUI(data);
-            } else {
-                alert(data.msg);
-            }
-        });
+        .then(data => { if(data.status === 'success') { updateCartUI(data); } else { alert(data.msg); } });
     }
 
     function updateCart(type, id) {
@@ -578,54 +468,29 @@ include '../../includes/sidebar.php'; //
         formData.append('action', 'ajax_cart');
         formData.append('type', type);
         formData.append('id', id);
-
-        fetch('index.php', { method: 'POST', body: formData })
-        .then(response => response.json())
-        .then(data => updateCartUI(data));
+        fetch('index.php', { method: 'POST', body: formData }).then(response => response.json()).then(data => updateCartUI(data));
     }
 
     function updateCartUI(data) {
         document.getElementById('cart-body').innerHTML = data.html;
         document.getElementById('subtotal_hidden').value = data.total;
-        
-        // Panggil hitungTotal agar diskon & kembalian ter-update
         hitungTotal(); 
-
         let isEmpty = (data.total == 0);
         document.getElementById('btn-qris').disabled = isEmpty;
         document.getElementById('btn-tunai').disabled = isEmpty;
     }
 
-    // --- 6. QRIS LOGIC ---
     const staticQRIS = "#";
-
     function openQris() {
-        let total = document.getElementById('grand_total_hidden').value; // Total yg harus dibayar
-        
-        if(total == 0 || total == '') {
-            alert("Keranjang masih kosong!");
-            return;
-        }
-        
+        let total = document.getElementById('grand_total_hidden').value;
+        if(total == 0 || total == '') { alert("Keranjang masih kosong!"); return; }
         document.getElementById("qrcode-container").innerHTML = "";
-        new QRCode(document.getElementById("qrcode-container"), {
-            text: staticQRIS,
-            width: 180, height: 180
-        });
-        
+        new QRCode(document.getElementById("qrcode-container"), { text: staticQRIS, width: 180, height: 180 });
         document.getElementById('displayTotalQris').innerText = "Rp " + formatRupiahString(total);
         document.getElementById('qrisOverlay').style.display = "flex";
     }
-
     function closeQris() { document.getElementById('qrisOverlay').style.display = "none"; }
-    
-    function prosesLunasQris() {
-        if(confirm("Konfirmasi pembayaran lunas via QRIS?")) {
-            let total = document.getElementById('grand_total_hidden').value;
-            document.getElementById('uang_bayar').value = formatRupiahString(total);
-            document.getElementById('btn-tunai').click();
-        }
-    }
+    function prosesLunasQris() { if(confirm("Konfirmasi pembayaran lunas via QRIS?")) { let total = document.getElementById('grand_total_hidden').value; document.getElementById('uang_bayar').value = formatRupiahString(total); document.getElementById('btn-tunai').click(); } }
 </script>
 
-<?php include '../../includes/footer.php'; ?> //
+<?php include '../../includes/footer.php'; ?>

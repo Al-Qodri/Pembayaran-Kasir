@@ -13,42 +13,47 @@ $error = "";
 
 // PROSES SIMPAN DATA
 if (isset($_POST['simpan'])) {
-    $nama = trim($_POST['nama_produk']);
+    $kode   = trim($_POST['KDBARANG']);
+    $nama   = trim($_POST['NMBARANG']);
     
     // BERSIHKAN TITIK DARI INPUTAN SEBELUM SIMPAN KE DB
-    $beli = str_replace('.', '', $_POST['harga_beli']);
-    $ecer = str_replace('.', '', $_POST['harga_jual']);
-    $grosir = str_replace('.', '', $_POST['harga_grosir']);
-    $stok = str_replace('.', '', $_POST['stok']);
-    $satuan = $_POST['satuan']; // Ambil data satuan
+    $beli   = str_replace('.', '', $_POST['HBELI']);
+    $ecer   = str_replace('.', '', $_POST['HJUAL']);
+    $grosir = str_replace('.', '', $_POST['HJUALG']);
+    $stok   = str_replace('.', '', $_POST['STOK']);
+    $satuan = $_POST['SATUAN']; 
     
     // Logika Upload Gambar
-    $file_name = null;
-    if (!empty($_FILES['gambar']['name'])) {
-        $ext = pathinfo($_FILES['gambar']['name'], PATHINFO_EXTENSION);
+    $file_name = "";
+    if (!empty($_FILES['GAMBAR']['name'])) {
+        $ext = pathinfo($_FILES['GAMBAR']['name'], PATHINFO_EXTENSION);
         $file_name = time() . "_" . rand(100,999) . "." . $ext;
         $target = "../../assets/img/produk/" . $file_name;
         
         if (!is_dir('../../assets/img/produk/')) {
             mkdir('../../assets/img/produk/', 0777, true);
         }
-        move_uploaded_file($_FILES['gambar']['tmp_name'], $target);
+        move_uploaded_file($_FILES['GAMBAR']['tmp_name'], $target);
     }
 
-    if (empty($nama) || empty($beli) || empty($ecer)) {
-        $error = "Nama Produk, Harga Beli, dan Harga Ecer wajib diisi!";
+    if (empty($kode) || empty($nama) || empty($beli) || empty($ecer)) {
+        $error = "Kode Barang, Nama Produk, Harga Beli, dan Harga Ecer wajib diisi!";
     } else {
         try {
-            // Query Insert mencakup kolom 'satuan'
-            $sql = "INSERT INTO produk (nama_produk, harga_beli, harga_jual, harga_grosir, stok, satuan, gambar) VALUES (?, ?, ?, ?, ?, ?, ?)";
+            // UPDATE: Menggunakan nama kolom baru sesuai tbarang.sql
+            $sql = "INSERT INTO produk (KDBARANG, NMBARANG, HBELI, HJUAL, HJUALG, STOK, SATUAN, GAMBAR) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
             $stmt = $conn->prepare($sql);
             
-            if ($stmt->execute([$nama, $beli, $ecer, $grosir, $stok, $satuan, $file_name])) {
+            if ($stmt->execute([$kode, $nama, $beli, $ecer, $grosir, $stok, $satuan, $file_name])) {
                 header("Location: index.php");
                 exit;
             }
         } catch (PDOException $e) {
-            $error = "Gagal simpan: " . $e->getMessage();
+            if ($e->getCode() == 23000) {
+                $error = "Gagal! Kode Barang / Barcode '$kode' sudah ada di sistem.";
+            } else {
+                $error = "Gagal simpan: " . $e->getMessage();
+            }
         }
     }
 }
@@ -58,7 +63,6 @@ include '../../includes/sidebar.php';
 ?>
 
 <style>
-    /* UI EMERALD GREEN THEME */
     :root {
         --primary-green: #27ae60;
         --dark-green: #1e8449;
@@ -83,7 +87,6 @@ include '../../includes/sidebar.php';
         border: 1px solid rgba(39, 174, 96, 0.1);
     }
 
-    /* KIRI: AREA GAMBAR */
     .visual-pane {
         flex: 1;
         min-width: 350px;
@@ -124,9 +127,7 @@ include '../../includes/sidebar.php';
         transition: 0.3s;
         border: none;
     }
-    .btn-upload:hover { background: var(--dark-green); transform: translateY(-2px); }
 
-    /* KANAN: AREA FORM */
     .form-pane {
         flex: 1.5;
         min-width: 350px;
@@ -155,18 +156,7 @@ include '../../includes/sidebar.php';
         box-shadow: 0 0 0 4px rgba(39, 174, 96, 0.05);
     }
     
-    select.modern-input {
-        appearance: none;
-        cursor: pointer;
-        background-image: url("data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%2327ae60%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.5-12.8z%22%2F%3E%3C%2Fsvg%3E");
-        background-repeat: no-repeat;
-        background-position: right 15px top 50%;
-        background-size: 12px auto;
-    }
-
     .grid-row { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
-
-    .btn-row { display: flex; gap: 15px; margin-top: 35px; }
 
     .btn-save {
         flex: 2;
@@ -176,7 +166,6 @@ include '../../includes/sidebar.php';
         box-shadow: 0 10px 20px rgba(39, 174, 96, 0.2);
         transition: 0.3s;
     }
-    .btn-save:hover { transform: translateY(-3px); box-shadow: 0 15px 30px rgba(39, 174, 96, 0.3); }
 
     .btn-cancel {
         flex: 1;
@@ -190,20 +179,20 @@ include '../../includes/sidebar.php';
     <div class="glass-card">
         
         <div class="visual-pane">
-            <div class="preview-box" id="drop-area">
+            <div class="preview-box">
                 <i class="fas fa-image fa-4x" id="placeholder-icon" style="color: #bddbbd;"></i>
                 <img id="img-preview" src="#">
             </div>
             <button type="button" class="btn-upload" onclick="document.getElementById('file-upload').click()">
                 <i class="fas fa-camera"></i> PILIH FOTO
             </button>
-            <input type="file" name="gambar" id="file-upload" accept="image/*" style="display: none;" form="form-tambah">
+            <input type="file" name="GAMBAR" id="file-upload" accept="image/*" style="display: none;" form="form-tambah">
         </div>
 
         <div class="form-pane">
             <div class="form-header">
                 <h2>✨ Tambah Produk</h2>
-                <p>Input data ecer, grosir dan satuan barang.</p>
+                <p>Input data inventaris barang secara lengkap.</p>
             </div>
 
             <?php if($error): ?>
@@ -214,49 +203,50 @@ include '../../includes/sidebar.php';
 
             <form method="POST" id="form-tambah" enctype="multipart/form-data">
                 <div class="input-group">
+                    <label>Kode Barang / Barcode</label>
+                    <input type="text" name="KDBARANG" class="modern-input" placeholder="Scan Barcode atau ketik manual" required autofocus>
+                </div>
+
+                <div class="input-group">
                     <label>Nama Produk</label>
-                    <input type="text" name="nama_produk" class="modern-input" placeholder="Contoh: Kopi Susu Mantap" required autofocus>
+                    <input type="text" name="NMBARANG" class="modern-input" placeholder="Contoh: Kopi Susu Mantap" required>
                 </div>
 
                 <div class="input-group">
                     <label>Harga Beli (Modal)</label>
-                    <input type="text" name="harga_beli" class="modern-input" placeholder="0" required onkeyup="formatRibuan(this)">
+                    <input type="text" name="HBELI" class="modern-input" placeholder="0" required onkeyup="formatRibuan(this)">
                 </div>
 
                 <div class="grid-row">
                     <div class="input-group">
-                        <label>Harga Ecer (Jual Satuan)</label>
-                        <input type="text" name="harga_jual" class="modern-input" placeholder="0" required onkeyup="formatRibuan(this)">
+                        <label>Harga Ecer (HJUAL)</label>
+                        <input type="text" name="HJUAL" class="modern-input" placeholder="0" required onkeyup="formatRibuan(this)">
                     </div>
                     <div class="input-group">
-                        <label>Harga Grosir (Jual Partai)</label>
-                        <input type="text" name="harga_grosir" class="modern-input" placeholder="0" onkeyup="formatRibuan(this)">
+                        <label>Harga Grosir (HJUALG)</label>
+                        <input type="text" name="HJUALG" class="modern-input" placeholder="0" onkeyup="formatRibuan(this)">
                     </div>
                 </div>
 
                 <div class="grid-row">
                     <div class="input-group">
                         <label>Stok Awal</label>
-                        <input type="number" name="stok" class="modern-input" value="0">
+                        <input type="number" name="STOK" class="modern-input" value="0">
                     </div>
                     <div class="input-group">
                         <label>Satuan Unit</label>
-                        <select name="satuan" class="modern-input">
+                        <select name="SATUAN" class="modern-input">
                             <option value="PCS">PCS</option>
                             <option value="KG">KG</option>
-                            <option value="LONJOR">LONJOR</option>
-                            <option value="ONS">ONS</option>
-                            <option value="METER">METER</option>
-                            <option value="DUS">DUS</option>
                             <option value="BOX">BOX</option>
-                            <option value="ROLL">ROLL</option>
+                            <option value="DUS">DUS</option>
                             <option value="PACK">PACK</option>
-                            <option value="SACHET">SACHET</option>
+                            <option value="ROLL">ROLL</option>
                         </select>
                     </div>
                 </div>
 
-                <div class="btn-row">
+                <div style="display: flex; gap: 15px; margin-top: 35px;">
                     <a href="index.php" class="btn-cancel">BATAL</a>
                     <button type="submit" name="simpan" class="btn-save">
                         <i class="fas fa-check-circle"></i> SIMPAN BARANG
@@ -269,7 +259,6 @@ include '../../includes/sidebar.php';
 </div>
 
 <script>
-    // 1. Live Preview Image
     document.getElementById('file-upload').onchange = function(e) {
         const file = this.files[0];
         if (file) {
@@ -283,9 +272,8 @@ include '../../includes/sidebar.php';
         }
     }
 
-    // 2. Format Input Ribuan (Otomatis ada titik saat ketik)
     function formatRibuan(el) {
-        let val = el.value.replace(/\D/g, ''); // Hapus semua kecuali angka
+        let val = el.value.replace(/\D/g, ''); 
         if(val !== "") {
             el.value = new Intl.NumberFormat('id-ID').format(val);
         }

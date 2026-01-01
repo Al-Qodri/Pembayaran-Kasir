@@ -25,8 +25,8 @@ try {
         die("Data transaksi tidak ditemukan.");
     }
 
-    // Ambil Detail Barang (TAMBAHKAN p.satuan DI SELECT)
-    $stmt_detail = $conn->prepare("SELECT d.*, p.nama_produk, p.satuan 
+    // UPDATE: Ambil NMBARANG dan SATUAN dari tabel produk yang baru
+    $stmt_detail = $conn->prepare("SELECT d.*, p.NMBARANG, p.SATUAN 
                                    FROM transaksi_detail d 
                                    JOIN produk p ON d.id_produk = p.id 
                                    WHERE d.id_transaksi = ?");
@@ -183,11 +183,12 @@ $total_kotor = $trx['total_belanja'] + $diskon_manual; // Total sebelum diskon
 
         <table class="item-table">
             <?php foreach($items as $item): 
-                // Default satuan jika kosong (Untuk antisipasi data lama)
-                $satuan = !empty($item['satuan']) ? $item['satuan'] : 'PCS';
+                // UPDATE: Menggunakan NMBARANG dan SATUAN dari tabel produk baru
+                $nama_barang = $item['NMBARANG'];
+                $satuan = !empty($item['SATUAN']) ? $item['SATUAN'] : 'PCS';
             ?>
             <tr class="item-row">
-                <td colspan="3" class="col-item"><?= strtoupper($item['nama_produk']) ?></td>
+                <td colspan="3" class="col-item"><?= strtoupper($nama_barang) ?></td>
             </tr>
             <tr>
                 <td class="col-qty">
@@ -267,9 +268,5 @@ $total_kotor = $trx['total_belanja'] + $diskon_manual; // Total sebelum diskon
 
     </div>
 
-    <script>
-        // Auto print (Opsional)
-        // window.onload = function() { window.print(); }
-    </script>
 </body>
 </html>

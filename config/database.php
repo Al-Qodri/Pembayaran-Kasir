@@ -2,7 +2,7 @@
 $host = "localhost";
 $user = "root";
 $pass = "";
-$db   = "db_kasir";
+$db   = "db custumer";
 
 try {
     $conn = new PDO("mysql:host=$host;dbname=$db", $user, $pass);
